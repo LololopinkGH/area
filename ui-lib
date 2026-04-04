@@ -1,1 +1,1947 @@
+--[[
+    Chiyo UI Library
+    Commercial-grade Roblox UI library.
+    Lua 5.1 / Executor compatible.
+]]
 
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local Player = Players.LocalPlayer
+
+-- ============================================================
+-- THEME
+-- ============================================================
+
+local DefaultTheme = {
+    BackgroundDeep     = Color3.fromRGB(18, 18, 22),
+    BackgroundMid      = Color3.fromRGB(24, 24, 30),
+    BackgroundCard     = Color3.fromRGB(30, 30, 38),
+    Surface            = Color3.fromRGB(40, 40, 50),
+    SurfaceHover       = Color3.fromRGB(50, 50, 62),
+    SurfaceActive      = Color3.fromRGB(58, 58, 72),
+
+    Accent             = Color3.fromRGB(255, 182, 193),
+    AccentHover        = Color3.fromRGB(255, 155, 170),
+    AccentDark         = Color3.fromRGB(200, 130, 150),
+    AccentSoft         = Color3.fromRGB(255, 210, 220),
+    AccentGlow         = Color3.fromRGB(255, 182, 193),
+
+    TextPrimary        = Color3.fromRGB(225, 225, 235),
+    TextSecondary      = Color3.fromRGB(125, 125, 140),
+    TextDisabled       = Color3.fromRGB(60, 60, 72),
+
+    Success            = Color3.fromRGB(100, 220, 170),
+    Warning            = Color3.fromRGB(255, 200, 100),
+    Error              = Color3.fromRGB(255, 100, 120),
+
+    WindowCorner       = UDim.new(0, 12),
+    CardCorner         = UDim.new(0, 8),
+    ComponentCorner    = UDim.new(0, 6),
+    SmallCorner        = UDim.new(0, 4),
+
+    ComponentHeight    = 34,
+    SectionPadding     = 10,
+    ComponentSpacing   = 5,
+    WindowPadding      = 10,
+    CardGap            = 8,
+
+    FontBold           = Enum.Font.GothamBold,
+    FontMedium         = Enum.Font.GothamMedium,
+    FontRegular        = Enum.Font.Gotham,
+
+    FastDuration       = 0.12,
+    MediumDuration     = 0.2,
+    SlowDuration       = 0.3,
+}
+
+-- ============================================================
+-- UTILITIES
+-- ============================================================
+
+local Util = {}
+
+function Util.Create(class, props, children)
+    local inst = Instance.new(class)
+    for k, v in pairs(props or {}) do
+        if k ~= "Parent" then
+            inst[k] = v
+        end
+    end
+    for _, child in ipairs(children or {}) do
+        child.Parent = inst
+    end
+    if props and props.Parent then
+        inst.Parent = props.Parent
+    end
+    return inst
+end
+
+function Util.TweenQuadOut(inst, duration, props)
+    local ti = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    local tw = TweenService:Create(inst, ti, props)
+    tw:Play()
+    return tw
+end
+
+function Util.TweenQuartOut(inst, duration, props)
+    local ti = TweenInfo.new(duration, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+    local tw = TweenService:Create(inst, ti, props)
+    tw:Play()
+    return tw
+end
+
+function Util.TweenBackOut(inst, duration, props)
+    local ti = TweenInfo.new(duration, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+    local tw = TweenService:Create(inst, ti, props)
+    tw:Play()
+    return tw
+end
+
+function Util.Ripple(button, theme)
+    local circle = Util.Create("Frame", {
+        Name = "Ripple",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, 0),
+        Size = UDim2.new(0, 0, 0, 0),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.85,
+        Parent = button,
+    }, {
+        Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+    })
+    local maxSize = math.max(button.AbsoluteSize.X, button.AbsoluteSize.Y) * 2
+    Util.TweenQuadOut(circle, 0.4, {
+        Size = UDim2.new(0, maxSize, 0, maxSize),
+        BackgroundTransparency = 1,
+    }).Completed:Connect(function()
+        circle:Destroy()
+    end)
+end
+
+function Util.AddGradient(parent, c1, c2, rotation)
+    return Util.Create("UIGradient", {
+        Color = ColorSequence.new(c1, c2),
+        Rotation = rotation or 135,
+        Parent = parent,
+    })
+end
+
+function Util.AnimateGradient(gradient, speed, range)
+    speed = speed or 2
+    range = range or 0.3
+    gradient.Offset = Vector2.new(-range, 0)
+    local ti = TweenInfo.new(speed, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+    local tw = TweenService:Create(gradient, ti, { Offset = Vector2.new(range, 0) })
+    tw:Play()
+    return tw
+end
+
+function Util.AddStroke(parent, color, thickness, transparency)
+    return Util.Create("UIStroke", {
+        Color = color or Color3.fromRGB(255, 255, 255),
+        Thickness = thickness or 1,
+        Transparency = transparency or 0.92,
+        Parent = parent,
+    })
+end
+
+function Util.AddShadow(parent, yOffset, blur, transparency)
+    yOffset = yOffset or 4
+    blur = blur or 12
+    transparency = transparency or 0.6
+    return Util.Create("Frame", {
+        Name = "Shadow",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(0.5, 0, 0.5, yOffset),
+        Size = UDim2.new(1, blur, 1, blur),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        BackgroundTransparency = transparency,
+        BorderSizePixel = 0,
+        ZIndex = -1,
+        Parent = parent,
+    }, {
+        Util.Create("UICorner", { CornerRadius = UDim.new(0, blur / 1.5) }),
+    })
+end
+
+function Util.Lerp(a, b, t)
+    return a + (b - a) * t
+end
+
+function Util.LerpColor(c1, c2, t)
+    return Color3.new(
+        Util.Lerp(c1.R, c2.R, t),
+        Util.Lerp(c1.G, c2.G, t),
+        Util.Lerp(c1.B, c2.B, t)
+    )
+end
+
+-- ============================================================
+-- LIBRARY
+-- ============================================================
+
+local Library = {}
+Library.__index = Library
+
+function Library.New(config)
+    config = config or {}
+    local theme = setmetatable({}, { __index = DefaultTheme })
+    if config.Theme then
+        for k, v in pairs(config.Theme) do theme[k] = v end
+    end
+
+    local self = setmetatable({}, Library)
+    self.Theme = theme
+    self._connections = {}
+    self._windows = {}
+    self._closeDropdowns = {}
+
+    local screenGui = Util.Create("ScreenGui", {
+        Name = config.Name or "ChiyoUI",
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+        ResetOnSpawn = false,
+        IgnoreGuiInset = true,
+    })
+
+    local ok = pcall(function() screenGui.Parent = game:GetService("CoreGui") end)
+    if not ok then screenGui.Parent = Player:WaitForChild("PlayerGui") end
+
+    self.ScreenGui = screenGui
+    return self
+end
+
+function Library:Connect(conn)
+    table.insert(self._connections, conn)
+    return conn
+end
+
+function Library:Destroy()
+    for _, conn in ipairs(self._connections) do
+        pcall(function() conn:Disconnect() end)
+    end
+    for _, win in ipairs(self._windows) do
+        pcall(function() win:Destroy() end)
+    end
+    if self.ScreenGui then self.ScreenGui:Destroy() end
+end
+
+-- ============================================================
+-- WINDOW
+-- ============================================================
+
+function Library:Window(config)
+    config = config or {}
+    local theme = self.Theme
+    local title = config.Title or "Chiyo"
+    local size = config.Size or UDim2.new(0, 580, 0, 440)
+    local position = config.Position or UDim2.new(0.5, -(size.X.Offset / 2), 0.5, -(size.Y.Offset / 2))
+
+    local window = {}
+    window._tabs = {}
+    window._activeTab = nil
+    window._library = self
+
+    -- Main frame
+    local main = Util.Create("Frame", {
+        Name = "Window",
+        Size = size,
+        Position = position,
+        BackgroundColor3 = theme.BackgroundDeep,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        Parent = self.ScreenGui,
+    }, {
+        Util.Create("UICorner", { CornerRadius = theme.WindowCorner }),
+    })
+
+    Util.AddStroke(main, Color3.fromRGB(255, 255, 255), 1, 0.94)
+
+    -- Shadow host (outside clip)
+    local shadowHost = Util.Create("Frame", {
+        Name = "ShadowHost",
+        Size = UDim2.new(0, size.X.Offset, 0, size.Y.Offset),
+        Position = position,
+        BackgroundTransparency = 1,
+        ZIndex = -1,
+        Parent = self.ScreenGui,
+    })
+    Util.AddShadow(shadowHost, 12, 40, 0.38)
+
+    -- Open animation
+    main.Size = UDim2.new(0, size.X.Offset * 0.94, 0, size.Y.Offset * 0.94)
+    main.BackgroundTransparency = 0.4
+    main.Position = UDim2.new(position.X.Scale, position.X.Offset, position.Y.Scale, position.Y.Offset + 18)
+    Util.TweenBackOut(main, theme.SlowDuration + 0.12, {
+        Size = size,
+        BackgroundTransparency = 0,
+        Position = position,
+    })
+
+    window.Frame = main
+    table.insert(self._windows, main)
+
+    -- ============================================================
+    -- TITLE BAR
+    -- ============================================================
+
+    local titleBar = Util.Create("Frame", {
+        Name = "TitleBar",
+        Size = UDim2.new(1, 0, 0, 44),
+        BackgroundTransparency = 1,
+        Parent = main,
+    })
+
+    -- Accent dot
+    Util.Create("Frame", {
+        Name = "TitleDot",
+        Size = UDim2.new(0, 7, 0, 7),
+        Position = UDim2.new(0, theme.WindowPadding + 2, 0.5, -3),
+        BackgroundColor3 = theme.Accent,
+        BorderSizePixel = 0,
+        Parent = titleBar,
+    }, {
+        Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+    })
+
+    Util.Create("TextLabel", {
+        Name = "Title",
+        Text = title,
+        Font = theme.FontBold,
+        TextSize = 15,
+        TextColor3 = theme.TextPrimary,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, theme.WindowPadding + 16, 0, 0),
+        Size = UDim2.new(0, 140, 1, 0),
+        Parent = titleBar,
+    })
+
+    -- Search bar
+    local searchBox = Util.Create("TextBox", {
+        Name = "Search",
+        PlaceholderText = "Search...",
+        PlaceholderColor3 = theme.TextDisabled,
+        Text = "",
+        Font = theme.FontRegular,
+        TextSize = 12,
+        TextColor3 = theme.TextPrimary,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundColor3 = theme.Surface,
+        BorderSizePixel = 0,
+        Size = UDim2.new(0, 170, 0, 28),
+        Position = UDim2.new(1, -250, 0, 8),
+        ClearTextOnFocus = false,
+        Parent = titleBar,
+    }, {
+        Util.Create("UICorner", { CornerRadius = theme.ComponentCorner }),
+        Util.Create("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }),
+    })
+
+    local searchStroke = Util.AddStroke(searchBox, Color3.fromRGB(255, 255, 255), 1, 0.94)
+
+    self:Connect(searchBox.Focused:Connect(function()
+        Util.TweenQuadOut(searchStroke, theme.FastDuration, { Color = theme.Accent, Transparency = 0.5 })
+        Util.TweenQuadOut(searchBox, theme.FastDuration, { BackgroundColor3 = theme.SurfaceHover })
+    end))
+    self:Connect(searchBox.FocusLost:Connect(function()
+        Util.TweenQuadOut(searchStroke, theme.FastDuration, { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.94 })
+        Util.TweenQuadOut(searchBox, theme.FastDuration, { BackgroundColor3 = theme.Surface })
+    end))
+
+    -- Minimize & close
+    local minimizeBtn = Util.Create("TextButton", {
+        Name = "Minimize", Text = "\226\128\148", Font = theme.FontBold, TextSize = 14,
+        TextColor3 = theme.TextSecondary, BackgroundTransparency = 1,
+        Size = UDim2.new(0, 28, 0, 28), Position = UDim2.new(1, -64, 0, 8),
+        AutoButtonColor = false, Parent = titleBar,
+    }, { Util.Create("UICorner", { CornerRadius = theme.ComponentCorner }) })
+
+    local closeBtn = Util.Create("TextButton", {
+        Name = "Close", Text = "\195\151", Font = theme.FontBold, TextSize = 18,
+        TextColor3 = theme.TextSecondary, BackgroundTransparency = 1,
+        Size = UDim2.new(0, 28, 0, 28), Position = UDim2.new(1, -34, 0, 8),
+        AutoButtonColor = false, Parent = titleBar,
+    }, { Util.Create("UICorner", { CornerRadius = theme.ComponentCorner }) })
+
+    for _, btn in ipairs({minimizeBtn, closeBtn}) do
+        btn.BackgroundColor3 = theme.Surface
+        local isClose = (btn == closeBtn)
+        self:Connect(btn.MouseEnter:Connect(function()
+            Util.TweenQuadOut(btn, theme.FastDuration, {
+                TextColor3 = isClose and theme.Error or theme.TextPrimary,
+                BackgroundTransparency = 0.7,
+            })
+        end))
+        self:Connect(btn.MouseLeave:Connect(function()
+            Util.TweenQuadOut(btn, theme.FastDuration, {
+                TextColor3 = theme.TextSecondary,
+                BackgroundTransparency = 1,
+            })
+        end))
+    end
+
+    -- Close behavior
+    self:Connect(closeBtn.MouseButton1Click:Connect(function()
+        Util.TweenQuartOut(main, theme.MediumDuration, {
+            Size = UDim2.new(0, size.X.Offset * 0.94, 0, size.Y.Offset * 0.94),
+            BackgroundTransparency = 1,
+        }).Completed:Connect(function()
+            main.Visible = false
+        end)
+    end))
+
+    -- Minimize state
+    local minimized = false
+    local contentHolder
+
+    self:Connect(minimizeBtn.MouseButton1Click:Connect(function()
+        minimized = not minimized
+        if minimized then
+            Util.TweenQuartOut(main, theme.MediumDuration, { Size = UDim2.new(0, size.X.Offset, 0, 44) })
+        else
+            Util.TweenBackOut(main, theme.SlowDuration, { Size = size })
+        end
+    end))
+
+    -- ============================================================
+    -- DRAGGING (RenderStepped smooth)
+    -- ============================================================
+
+    local dragging = false
+    local dragOffset = Vector2.new(0, 0)
+    local dragTarget = Vector2.new(0, 0)
+
+    self:Connect(titleBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            -- Close any open dropdowns on drag start
+            for _, fn in ipairs(self._closeDropdowns) do pcall(fn) end
+            local mp = input.Position
+            dragOffset = main.AbsolutePosition - Vector2.new(mp.X, mp.Y)
+            dragTarget = main.AbsolutePosition
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end))
+
+    self:Connect(UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            dragTarget = Vector2.new(input.Position.X, input.Position.Y) + dragOffset
+        end
+    end))
+
+    local dragConn = RunService.RenderStepped:Connect(function(dt)
+        if main and main.Parent then
+            shadowHost.Position = main.Position
+            shadowHost.Size = main.Size
+            shadowHost.Visible = main.Visible
+        end
+        if dragging then
+            local cx = main.Position.X.Offset
+            local cy = main.Position.Y.Offset
+            local alpha = math.min(1, dt * 22)
+            local nx = cx + (dragTarget.X - cx) * alpha
+            local ny = cy + (dragTarget.Y - cy) * alpha
+            main.Position = UDim2.new(0, nx, 0, ny)
+        end
+    end)
+    self:Connect(dragConn)
+
+    -- ============================================================
+    -- ACCENT LINE (signature: animated gradient)
+    -- ============================================================
+
+    local accentLine = Util.Create("Frame", {
+        Name = "AccentLine",
+        Size = UDim2.new(1, -theme.WindowPadding * 2, 0, 2),
+        Position = UDim2.new(0, theme.WindowPadding, 0, 43),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BorderSizePixel = 0,
+        Parent = main,
+    }, {
+        Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+    })
+
+    local accentGrad = Util.AddGradient(accentLine, theme.Accent, theme.AccentDark, 0)
+    Util.AnimateGradient(accentGrad, 2.5, 0.35)
+
+    -- Glow underneath
+    Util.Create("Frame", {
+        Name = "AccentGlow",
+        Size = UDim2.new(0.5, 0, 0, 14),
+        Position = UDim2.new(0.25, 0, 0, 43),
+        BackgroundColor3 = theme.AccentGlow,
+        BackgroundTransparency = 0.78,
+        BorderSizePixel = 0,
+        ZIndex = 0,
+        Parent = main,
+    }, {
+        Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+    })
+
+    -- ============================================================
+    -- TAB BAR (left sidebar)
+    -- ============================================================
+
+    local tabBarWidth = 130
+    local tabBar = Util.Create("Frame", {
+        Name = "TabBar",
+        Size = UDim2.new(0, tabBarWidth, 1, -48),
+        Position = UDim2.new(0, 0, 0, 47),
+        BackgroundColor3 = theme.BackgroundMid,
+        BackgroundTransparency = 0.3,
+        BorderSizePixel = 0,
+        ClipsDescendants = true,
+        Parent = main,
+    })
+
+    Util.Create("UIListLayout", {
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 2),
+        Parent = tabBar,
+    })
+    Util.Create("UIPadding", {
+        PaddingTop = UDim.new(0, 6),
+        PaddingLeft = UDim.new(0, 6),
+        PaddingRight = UDim.new(0, 6),
+        Parent = tabBar,
+    })
+
+    -- Divider
+    Util.Create("Frame", {
+        Name = "TabDivider",
+        Size = UDim2.new(0, 1, 1, -48),
+        Position = UDim2.new(0, tabBarWidth, 0, 47),
+        BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+        BackgroundTransparency = 0.94,
+        BorderSizePixel = 0,
+        Parent = main,
+    })
+
+    -- ============================================================
+    -- CONTENT AREA
+    -- ============================================================
+
+    contentHolder = Util.Create("Frame", {
+        Name = "ContentHolder",
+        Size = UDim2.new(1, -tabBarWidth - 1, 1, -48),
+        Position = UDim2.new(0, tabBarWidth + 1, 0, 47),
+        BackgroundTransparency = 1,
+        ClipsDescendants = true,
+        Parent = main,
+    })
+
+    -- ============================================================
+    -- SEARCH FILTERING
+    -- ============================================================
+
+    self:Connect(searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        local query = string.lower(searchBox.Text)
+        if window._activeTab then
+            for _, sec in ipairs(window._activeTab._sections) do
+                if query == "" or string.find(string.lower(sec.Name), query, 1, true) then
+                    sec.Frame.Visible = true
+                else
+                    sec.Frame.Visible = false
+                end
+            end
+            if window._activeTab._refreshCanvas then
+                window._activeTab._refreshCanvas()
+            end
+        end
+    end))
+
+    -- ============================================================
+    -- TAB METHOD
+    -- ============================================================
+
+    function window:Tab(tabConfig)
+        tabConfig = tabConfig or {}
+        local tabName = tabConfig.Name or "Tab"
+        local tabIconID = tabConfig.IconID
+        local tabOrder = #self._tabs + 1
+
+        local tab = {}
+        tab._sections = {}
+        tab._window = self
+        tab._colIndex = 0
+
+        -- Tab button
+        local tabBtn = Util.Create("TextButton", {
+            Name = "Tab_" .. tabName,
+            Text = "",
+            Size = UDim2.new(1, 0, 0, 32),
+            BackgroundColor3 = theme.Accent,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            LayoutOrder = tabOrder,
+            AutoButtonColor = false,
+            Parent = tabBar,
+        }, {
+            Util.Create("UICorner", { CornerRadius = theme.ComponentCorner }),
+        })
+
+        -- Active indicator (left accent bar) with animated gradient
+        local indicator = Util.Create("Frame", {
+            Name = "Indicator",
+            Size = UDim2.new(0, 3, 0, 0),
+            Position = UDim2.new(0, 0, 0.5, 0),
+            AnchorPoint = Vector2.new(0, 0.5),
+            BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+            BorderSizePixel = 0,
+            Parent = tabBtn,
+        }, {
+            Util.Create("UICorner", { CornerRadius = UDim.new(0, 2) }),
+        })
+
+        local indicatorGrad = Util.AddGradient(indicator, theme.Accent, theme.AccentSoft, 90)
+        local indicatorAnim = Util.AnimateGradient(indicatorGrad, 1.8, 0.4)
+
+        -- Indicator glow
+        local indicatorGlow = Util.Create("Frame", {
+            Name = "IndicatorGlow",
+            Size = UDim2.new(0, 14, 0, 20),
+            Position = UDim2.new(0, -4, 0.5, -10),
+            BackgroundColor3 = theme.Accent,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 0,
+            Parent = tabBtn,
+        }, {
+            Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+        })
+
+        -- Icon (ImageLabel)
+        local iconImage
+        if tabIconID then
+            iconImage = Util.Create("ImageLabel", {
+                Name = "Icon",
+                Image = tabIconID,
+                ImageColor3 = theme.TextSecondary,
+                ScaleType = Enum.ScaleType.Fit,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(0, 16, 0, 16),
+                Position = UDim2.new(0, 10, 0.5, -8),
+                Parent = tabBtn,
+            })
+        end
+
+        local labelOffset = tabIconID and 32 or 10
+        local tabLabel = Util.Create("TextLabel", {
+            Name = "Label",
+            Text = tabName,
+            Font = theme.FontMedium,
+            TextSize = 12,
+            TextColor3 = theme.TextSecondary,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, -labelOffset - 8, 1, 0),
+            Position = UDim2.new(0, labelOffset, 0, 0),
+            Parent = tabBtn,
+        })
+
+        -- Content frame (CanvasGroup for GroupTransparency)
+        local contentFrame = Util.Create("CanvasGroup", {
+            Name = "Content_" .. tabName,
+            Size = UDim2.new(1, 0, 1, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            GroupTransparency = 0,
+            Visible = false,
+            Parent = contentHolder,
+        })
+
+        -- Scroll with two-column masonry
+        local scroll = Util.Create("ScrollingFrame", {
+            Name = "Scroll",
+            Size = UDim2.new(1, 0, 1, 0),
+            CanvasSize = UDim2.new(0, 0, 0, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ScrollBarThickness = 3,
+            ScrollBarImageColor3 = theme.Accent,
+            ScrollBarImageTransparency = 0.6,
+            Parent = contentFrame,
+        }, {
+            Util.Create("UIPadding", {
+                PaddingTop = UDim.new(0, theme.WindowPadding),
+                PaddingBottom = UDim.new(0, theme.WindowPadding),
+                PaddingLeft = UDim.new(0, theme.WindowPadding),
+                PaddingRight = UDim.new(0, theme.WindowPadding),
+            }),
+        })
+
+        local leftCol = Util.Create("Frame", {
+            Name = "LeftCol",
+            Size = UDim2.new(0.5, -theme.CardGap / 2, 0, 0),
+            Position = UDim2.new(0, 0, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1,
+            Parent = scroll,
+        })
+        local leftLayout = Util.Create("UIListLayout", {
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, theme.CardGap),
+            Parent = leftCol,
+        })
+
+        local rightCol = Util.Create("Frame", {
+            Name = "RightCol",
+            Size = UDim2.new(0.5, -theme.CardGap / 2, 0, 0),
+            Position = UDim2.new(0.5, theme.CardGap / 2, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundTransparency = 1,
+            Parent = scroll,
+        })
+        local rightLayout = Util.Create("UIListLayout", {
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, theme.CardGap),
+            Parent = rightCol,
+        })
+
+        local function refreshCanvas()
+            local lh = leftLayout.AbsoluteContentSize.Y
+            local rh = rightLayout.AbsoluteContentSize.Y
+            scroll.CanvasSize = UDim2.new(0, 0, 0, math.max(lh, rh) + theme.WindowPadding * 2)
+        end
+
+        self._library:Connect(leftLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refreshCanvas))
+        self._library:Connect(rightLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refreshCanvas))
+
+        tab._refreshCanvas = refreshCanvas
+        tab.Button = tabBtn
+        tab.Content = contentFrame
+        tab.Scroll = scroll
+        tab.Label = tabLabel
+        tab.Icon = iconImage
+        tab.Indicator = indicator
+        tab.IndicatorGlow = indicatorGlow
+        tab.LeftCol = leftCol
+        tab.RightCol = rightCol
+
+        -- ============================================================
+        -- ACTIVATE / DEACTIVATE
+        -- ============================================================
+
+        local function activate()
+            if self._activeTab == tab then return end
+
+            searchBox.Text = ""
+
+            -- Deactivate old
+            if self._activeTab then
+                local old = self._activeTab
+                Util.TweenQuartOut(old.Content, theme.FastDuration + 0.04, {
+                    GroupTransparency = 1,
+                    Position = UDim2.new(0, -16, 0, 0),
+                })
+                task.delay(theme.FastDuration + 0.06, function()
+                    if self._activeTab ~= old then
+                        old.Content.Visible = false
+                        old.Content.Position = UDim2.new(0, 0, 0, 0)
+                    end
+                end)
+                Util.TweenQuadOut(old.Button, theme.FastDuration, { BackgroundTransparency = 1 })
+                Util.TweenQuadOut(old.Label, theme.FastDuration, { TextColor3 = theme.TextSecondary })
+                if old.Icon then
+                    Util.TweenQuadOut(old.Icon, theme.FastDuration, { ImageColor3 = theme.TextSecondary })
+                end
+                Util.TweenQuartOut(old.Indicator, theme.MediumDuration, { Size = UDim2.new(0, 3, 0, 0) })
+                Util.TweenQuadOut(old.IndicatorGlow, theme.FastDuration, { BackgroundTransparency = 1 })
+            end
+
+            -- Activate new
+            self._activeTab = tab
+            contentFrame.Visible = true
+            contentFrame.GroupTransparency = 1
+            contentFrame.Position = UDim2.new(0, 16, 0, 0)
+            task.delay(0.06, function()
+                Util.TweenQuartOut(contentFrame, theme.MediumDuration + 0.06, {
+                    GroupTransparency = 0,
+                    Position = UDim2.new(0, 0, 0, 0),
+                })
+            end)
+
+            Util.TweenQuadOut(tabBtn, theme.FastDuration, { BackgroundTransparency = 0.88 })
+            Util.TweenQuadOut(tabLabel, theme.FastDuration, { TextColor3 = theme.TextPrimary })
+            if iconImage then
+                Util.TweenQuadOut(iconImage, theme.FastDuration, { ImageColor3 = theme.Accent })
+            end
+            Util.TweenBackOut(indicator, theme.MediumDuration + 0.05, { Size = UDim2.new(0, 3, 0, 18) })
+            Util.TweenQuadOut(indicatorGlow, theme.MediumDuration, { BackgroundTransparency = 0.6 })
+        end
+
+        -- Hover with icon pulse
+        self._library:Connect(tabBtn.MouseEnter:Connect(function()
+            if self._activeTab ~= tab then
+                Util.TweenQuartOut(tabBtn, theme.FastDuration, { BackgroundTransparency = 0.93 })
+                Util.TweenQuadOut(tabLabel, theme.FastDuration, { TextColor3 = theme.TextPrimary })
+                if iconImage then
+                    Util.TweenQuadOut(iconImage, theme.FastDuration, {
+                        ImageColor3 = Util.LerpColor(theme.TextSecondary, theme.Accent, 0.5),
+                    })
+                    Util.TweenBackOut(iconImage, 0.2, {
+                        Size = UDim2.new(0, 18, 0, 18),
+                        Position = UDim2.new(0, 9, 0.5, -9),
+                    })
+                end
+            end
+        end))
+
+        self._library:Connect(tabBtn.MouseLeave:Connect(function()
+            if self._activeTab ~= tab then
+                Util.TweenQuadOut(tabBtn, theme.FastDuration, { BackgroundTransparency = 1 })
+                Util.TweenQuadOut(tabLabel, theme.FastDuration, { TextColor3 = theme.TextSecondary })
+                if iconImage then
+                    Util.TweenQuadOut(iconImage, theme.FastDuration, { ImageColor3 = theme.TextSecondary })
+                    Util.TweenQuadOut(iconImage, 0.15, {
+                        Size = UDim2.new(0, 16, 0, 16),
+                        Position = UDim2.new(0, 10, 0.5, -8),
+                    })
+                end
+            end
+        end))
+
+        self._library:Connect(tabBtn.MouseButton1Click:Connect(activate))
+
+        table.insert(self._tabs, tab)
+        if #self._tabs == 1 then activate() end
+
+        -- ============================================================
+        -- SECTION METHOD (creates a card in the masonry grid)
+        -- ============================================================
+
+        function tab:Section(sectionConfig)
+            sectionConfig = sectionConfig or {}
+            local sectionName = sectionConfig.Name or "Section"
+            local sectionOrder = #self._sections + 1
+
+            local section = {}
+            section._components = {}
+            section._tab = self
+            section.Name = sectionName
+
+            -- Assign to column (alternate)
+            self._colIndex = self._colIndex + 1
+            local parentCol = (self._colIndex % 2 == 1) and leftCol or rightCol
+
+            -- Card frame
+            local card = Util.Create("Frame", {
+                Name = "Card_" .. sectionName,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundColor3 = theme.BackgroundCard,
+                BorderSizePixel = 0,
+                LayoutOrder = sectionOrder,
+                ClipsDescendants = false,
+                Parent = parentCol,
+            }, {
+                Util.Create("UICorner", { CornerRadius = theme.CardCorner }),
+            })
+
+            Util.AddStroke(card, Color3.fromRGB(255, 255, 255), 1, 0.93)
+            Util.AddShadow(card, 3, 10, 0.72)
+
+            -- Top accent line on card
+            local cardAccent = Util.Create("Frame", {
+                Name = "CardAccent",
+                Size = UDim2.new(0.35, 0, 0, 2),
+                Position = UDim2.new(0, 10, 0, 0),
+                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                BackgroundTransparency = 0.3,
+                BorderSizePixel = 0,
+                Parent = card,
+            }, {
+                Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+            })
+            Util.AddGradient(cardAccent, theme.Accent, theme.AccentDark, 0)
+
+            -- Header
+            local headerBtn = Util.Create("TextButton", {
+                Name = "Header",
+                Text = "",
+                Size = UDim2.new(1, 0, 0, 30),
+                BackgroundTransparency = 1,
+                AutoButtonColor = false,
+                Parent = card,
+            })
+
+            local headerLabel = Util.Create("TextLabel", {
+                Name = "Label",
+                Text = sectionName,
+                Font = theme.FontBold,
+                TextSize = 12,
+                TextColor3 = theme.TextPrimary,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, -30, 1, 0),
+                Position = UDim2.new(0, theme.SectionPadding, 0, 0),
+                Parent = headerBtn,
+            })
+
+            local chevron = Util.Create("TextLabel", {
+                Name = "Chevron",
+                Text = "\226\150\190",
+                Font = theme.FontBold,
+                TextSize = 11,
+                TextColor3 = theme.TextSecondary,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(0, 20, 1, 0),
+                Position = UDim2.new(1, -26, 0, 0),
+                Parent = headerBtn,
+            })
+
+            -- Content container
+            local cardContent = Util.Create("Frame", {
+                Name = "Content",
+                Size = UDim2.new(1, 0, 0, 0),
+                Position = UDim2.new(0, 0, 0, 30),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundTransparency = 1,
+                ClipsDescendants = true,
+                Parent = card,
+            }, {
+                Util.Create("UIListLayout", {
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Padding = UDim.new(0, theme.ComponentSpacing),
+                }),
+                Util.Create("UIPadding", {
+                    PaddingLeft = UDim.new(0, theme.SectionPadding),
+                    PaddingRight = UDim.new(0, theme.SectionPadding),
+                    PaddingBottom = UDim.new(0, theme.SectionPadding),
+                }),
+            })
+
+            section.Frame = card
+            section.Content = cardContent
+
+            -- Collapse
+            local collapsed = false
+
+            local lib = self._window._library
+
+            lib:Connect(headerBtn.MouseEnter:Connect(function()
+                Util.TweenQuadOut(chevron, theme.FastDuration, { TextColor3 = theme.TextPrimary })
+                Util.TweenQuadOut(headerLabel, theme.FastDuration, { TextColor3 = theme.Accent })
+                Util.TweenQuartOut(cardAccent, theme.FastDuration, { BackgroundTransparency = 0.1 })
+            end))
+            lib:Connect(headerBtn.MouseLeave:Connect(function()
+                Util.TweenQuadOut(chevron, theme.FastDuration, { TextColor3 = theme.TextSecondary })
+                Util.TweenQuadOut(headerLabel, theme.FastDuration, { TextColor3 = theme.TextPrimary })
+                Util.TweenQuadOut(cardAccent, theme.FastDuration, { BackgroundTransparency = collapsed and 1 or 0.3 })
+            end))
+
+            lib:Connect(headerBtn.MouseButton1Click:Connect(function()
+                collapsed = not collapsed
+                if collapsed then
+                    cardContent.AutomaticSize = Enum.AutomaticSize.None
+                    Util.TweenQuartOut(cardContent, theme.MediumDuration, { Size = UDim2.new(1, 0, 0, 0) })
+                    Util.TweenBackOut(chevron, theme.MediumDuration, { Rotation = -90 })
+                    Util.TweenQuadOut(cardAccent, theme.FastDuration, { BackgroundTransparency = 1 })
+                else
+                    cardContent.AutomaticSize = Enum.AutomaticSize.Y
+                    Util.TweenBackOut(chevron, theme.MediumDuration, { Rotation = 0 })
+                    Util.TweenQuadOut(cardAccent, theme.MediumDuration, { BackgroundTransparency = 0.3 })
+                end
+            end))
+
+            table.insert(self._sections, section)
+
+            -- ==============================================================
+            -- COMPONENT: LABEL
+            -- ==============================================================
+
+            function section:Label(labelConfig)
+                labelConfig = labelConfig or {}
+                local order = #self._components + 1
+
+                local label = Util.Create("TextLabel", {
+                    Name = "Label",
+                    Text = labelConfig.Text or "Label",
+                    Font = labelConfig.Bold and theme.FontBold or theme.FontRegular,
+                    TextSize = labelConfig.Size or 11,
+                    TextColor3 = labelConfig.Color or theme.TextSecondary,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextWrapped = true,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    LayoutOrder = order,
+                    Parent = cardContent,
+                })
+
+                table.insert(self._components, label)
+                local api = {}
+                function api:Set(text) label.Text = text end
+                return api
+            end
+
+            -- ==============================================================
+            -- COMPONENT: DIVIDER
+            -- ==============================================================
+
+            function section:Divider()
+                local order = #self._components + 1
+
+                local divider = Util.Create("Frame", {
+                    Name = "Divider",
+                    Size = UDim2.new(1, 0, 0, 1),
+                    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                    BackgroundTransparency = 0.93,
+                    BorderSizePixel = 0,
+                    LayoutOrder = order,
+                    Parent = cardContent,
+                })
+
+                table.insert(self._components, divider)
+            end
+
+            -- ==============================================================
+            -- COMPONENT: BUTTON
+            -- ==============================================================
+
+            function section:Button(btnConfig)
+                btnConfig = btnConfig or {}
+                local order = #self._components + 1
+
+                local container = Util.Create("Frame", {
+                    Name = "Button_" .. (btnConfig.Name or "Button"),
+                    Size = UDim2.new(1, 0, 0, theme.ComponentHeight),
+                    BackgroundTransparency = 1,
+                    LayoutOrder = order,
+                    Parent = cardContent,
+                })
+
+                local btnLabel = Util.Create("TextLabel", {
+                    Name = "Label",
+                    Text = btnConfig.Name or "Button",
+                    Font = theme.FontMedium,
+                    TextSize = 12,
+                    TextColor3 = theme.TextPrimary,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, -80, 1, 0),
+                    Parent = container,
+                })
+
+                if btnConfig.Description then
+                    btnLabel.Size = UDim2.new(1, -80, 0, 16)
+                    btnLabel.Position = UDim2.new(0, 0, 0, 2)
+                    Util.Create("TextLabel", {
+                        Name = "Desc",
+                        Text = btnConfig.Description,
+                        Font = theme.FontRegular,
+                        TextSize = 10,
+                        TextColor3 = theme.TextSecondary,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        BackgroundTransparency = 1,
+                        Size = UDim2.new(1, -80, 0, 14),
+                        Position = UDim2.new(0, 0, 0, 18),
+                        Parent = container,
+                    })
+                end
+
+                local btn = Util.Create("TextButton", {
+                    Name = "Btn",
+                    Text = btnConfig.ButtonText or "Run",
+                    Font = theme.FontBold,
+                    TextSize = 11,
+                    TextColor3 = theme.BackgroundDeep,
+                    Size = UDim2.new(0, 68, 0, 26),
+                    Position = UDim2.new(1, -68, 0.5, -13),
+                    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                    BorderSizePixel = 0,
+                    AutoButtonColor = false,
+                    ClipsDescendants = true,
+                    Parent = container,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = theme.ComponentCorner }),
+                })
+
+                Util.AddGradient(btn, theme.Accent, theme.AccentSoft, 90)
+
+                local btnGlow = Util.Create("Frame", {
+                    Name = "BtnGlow",
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.new(0.5, 0, 0.5, 2),
+                    Size = UDim2.new(1, 8, 1, 6),
+                    BackgroundColor3 = theme.AccentGlow,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    ZIndex = -1,
+                    Parent = btn,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = theme.ComponentCorner }),
+                })
+
+                local btnHovered = false
+
+                lib:Connect(btn.MouseEnter:Connect(function()
+                    btnHovered = true
+                    Util.TweenQuartOut(btn, theme.FastDuration, {
+                        Position = UDim2.new(1, -68, 0.5, -14.5),
+                    })
+                    Util.TweenQuadOut(btnGlow, theme.MediumDuration, { BackgroundTransparency = 0.7 })
+                end))
+                lib:Connect(btn.MouseLeave:Connect(function()
+                    btnHovered = false
+                    Util.TweenQuadOut(btn, theme.FastDuration, {
+                        Position = UDim2.new(1, -68, 0.5, -13),
+                    })
+                    Util.TweenQuadOut(btnGlow, theme.FastDuration, { BackgroundTransparency = 1 })
+                end))
+
+                lib:Connect(btn.MouseButton1Down:Connect(function()
+                    Util.TweenQuartOut(btn, 0.06, {
+                        Size = UDim2.new(0, 64, 0, 24),
+                        Position = UDim2.new(1, -66, 0.5, -12),
+                    })
+                end))
+                lib:Connect(btn.MouseButton1Up:Connect(function()
+                    Util.TweenBackOut(btn, theme.FastDuration + 0.05, {
+                        Size = UDim2.new(0, 68, 0, 26),
+                        Position = UDim2.new(1, -68, 0.5, btnHovered and -14.5 or -13),
+                    })
+                end))
+
+                lib:Connect(btn.MouseButton1Click:Connect(function()
+                    Util.Ripple(btn, theme)
+                    if btnConfig.Callback then btnConfig.Callback() end
+                end))
+
+                table.insert(self._components, container)
+                local api = {}
+                function api:SetText(text) btn.Text = text end
+                return api
+            end
+
+            -- ==============================================================
+            -- COMPONENT: TOGGLE
+            -- ==============================================================
+
+            function section:Toggle(toggleConfig)
+                toggleConfig = toggleConfig or {}
+                local order = #self._components + 1
+                local enabled = toggleConfig.Default or false
+
+                local container = Util.Create("Frame", {
+                    Name = "Toggle_" .. (toggleConfig.Name or "Toggle"),
+                    Size = UDim2.new(1, 0, 0, theme.ComponentHeight),
+                    BackgroundTransparency = 1,
+                    LayoutOrder = order,
+                    Parent = cardContent,
+                })
+
+                local togLabel = Util.Create("TextLabel", {
+                    Name = "Label",
+                    Text = toggleConfig.Name or "Toggle",
+                    Font = theme.FontMedium,
+                    TextSize = 12,
+                    TextColor3 = theme.TextPrimary,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, -52, 1, 0),
+                    Parent = container,
+                })
+
+                if toggleConfig.Description then
+                    togLabel.Size = UDim2.new(1, -52, 0, 16)
+                    togLabel.Position = UDim2.new(0, 0, 0, 2)
+                    Util.Create("TextLabel", {
+                        Name = "Desc",
+                        Text = toggleConfig.Description,
+                        Font = theme.FontRegular,
+                        TextSize = 10,
+                        TextColor3 = theme.TextSecondary,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        BackgroundTransparency = 1,
+                        Size = UDim2.new(1, -52, 0, 14),
+                        Position = UDim2.new(0, 0, 0, 18),
+                        Parent = container,
+                    })
+                end
+
+                -- Track
+                local track = Util.Create("TextButton", {
+                    Name = "Track",
+                    Text = "",
+                    Size = UDim2.new(0, 40, 0, 20),
+                    Position = UDim2.new(1, -40, 0.5, -10),
+                    BackgroundColor3 = enabled and Color3.fromRGB(255, 255, 255) or theme.Surface,
+                    BorderSizePixel = 0,
+                    AutoButtonColor = false,
+                    Parent = container,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                Util.AddStroke(track, Color3.fromRGB(255, 255, 255), 1, 0.93)
+
+                -- Animated accent gradient on track (visible when enabled)
+                local trackGrad = Util.AddGradient(track, theme.Accent, theme.AccentSoft, 0)
+                local trackGradAnim = Util.AnimateGradient(trackGrad, 2, 0.25)
+
+                -- Knob
+                local knob = Util.Create("Frame", {
+                    Name = "Knob",
+                    Size = UDim2.new(0, 14, 0, 14),
+                    Position = enabled and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7),
+                    BackgroundColor3 = theme.TextPrimary,
+                    BorderSizePixel = 0,
+                    Parent = track,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local knobGlow = Util.Create("Frame", {
+                    Name = "KnobGlow",
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.new(0.5, 0, 0.5, 0),
+                    Size = UDim2.new(0, 22, 0, 22),
+                    BackgroundColor3 = theme.Accent,
+                    BackgroundTransparency = enabled and 0.7 or 1,
+                    BorderSizePixel = 0,
+                    ZIndex = 0,
+                    Parent = knob,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local function updateVisual()
+                    if enabled then
+                        -- Stretch knob, overshoot position
+                        Util.TweenQuadOut(knob, 0.05, { Size = UDim2.new(0, 17, 0, 12) })
+                        Util.TweenBackOut(knob, theme.MediumDuration + 0.08, {
+                            Position = UDim2.new(1, -17, 0.5, -7),
+                        })
+                        Util.TweenQuartOut(track, theme.MediumDuration, {
+                            BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                        })
+                        Util.TweenQuadOut(knobGlow, theme.MediumDuration, { BackgroundTransparency = 0.7 })
+                        -- Settle back to circle
+                        task.delay(theme.MediumDuration * 0.5, function()
+                            Util.TweenBackOut(knob, 0.12, { Size = UDim2.new(0, 15, 0, 15) })
+                            task.delay(0.08, function()
+                                Util.TweenQuadOut(knob, 0.1, { Size = UDim2.new(0, 14, 0, 14) })
+                            end)
+                        end)
+                    else
+                        Util.TweenQuadOut(knob, 0.05, { Size = UDim2.new(0, 17, 0, 12) })
+                        Util.TweenBackOut(knob, theme.MediumDuration + 0.08, {
+                            Position = UDim2.new(0, 3, 0.5, -7),
+                        })
+                        Util.TweenQuartOut(track, theme.MediumDuration, {
+                            BackgroundColor3 = theme.Surface,
+                        })
+                        Util.TweenQuadOut(knobGlow, theme.FastDuration, { BackgroundTransparency = 1 })
+                        task.delay(theme.MediumDuration * 0.5, function()
+                            Util.TweenBackOut(knob, 0.12, { Size = UDim2.new(0, 14, 0, 14) })
+                        end)
+                    end
+                end
+
+                -- Press: compress knob
+                lib:Connect(track.MouseButton1Down:Connect(function()
+                    Util.TweenQuartOut(knob, 0.07, { Size = UDim2.new(0, 16, 0, 11) })
+                end))
+
+                -- Release: toggle
+                lib:Connect(track.MouseButton1Up:Connect(function()
+                    enabled = not enabled
+                    updateVisual()
+                    if toggleConfig.Callback then toggleConfig.Callback(enabled) end
+                end))
+
+                -- Hover: lift
+                lib:Connect(track.MouseEnter:Connect(function()
+                    Util.TweenQuartOut(track, theme.FastDuration, {
+                        Position = UDim2.new(1, -40, 0.5, -11),
+                    })
+                    if not enabled then
+                        Util.TweenQuadOut(track, theme.FastDuration, { BackgroundColor3 = theme.SurfaceHover })
+                    end
+                end))
+                lib:Connect(track.MouseLeave:Connect(function()
+                    Util.TweenQuadOut(track, theme.FastDuration, {
+                        Position = UDim2.new(1, -40, 0.5, -10),
+                    })
+                    if not enabled then
+                        Util.TweenQuadOut(track, theme.FastDuration, { BackgroundColor3 = theme.Surface })
+                    else
+                        Util.TweenQuadOut(track, theme.FastDuration, { BackgroundColor3 = Color3.fromRGB(255, 255, 255) })
+                    end
+                end))
+
+                table.insert(self._components, container)
+
+                local api = {}
+                function api:Set(val)
+                    enabled = val
+                    updateVisual()
+                end
+                function api:Get() return enabled end
+                return api
+            end
+
+            -- ==============================================================
+            -- COMPONENT: SLIDER
+            -- ==============================================================
+
+            function section:Slider(sliderConfig)
+                sliderConfig = sliderConfig or {}
+                local order = #self._components + 1
+                local minVal = sliderConfig.Min or 0
+                local maxVal = sliderConfig.Max or 100
+                local currentVal = sliderConfig.Default or minVal
+                local suffix = sliderConfig.Suffix or ""
+                local increment = sliderConfig.Increment or 1
+
+                local container = Util.Create("Frame", {
+                    Name = "Slider_" .. (sliderConfig.Name or "Slider"),
+                    Size = UDim2.new(1, 0, 0, 46),
+                    BackgroundTransparency = 1,
+                    LayoutOrder = order,
+                    Parent = cardContent,
+                })
+
+                local sliderLabel = Util.Create("TextLabel", {
+                    Name = "Label",
+                    Text = sliderConfig.Name or "Slider",
+                    Font = theme.FontMedium,
+                    TextSize = 12,
+                    TextColor3 = theme.TextPrimary,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, -50, 0, 18),
+                    Parent = container,
+                })
+
+                local valueLabel = Util.Create("TextLabel", {
+                    Name = "Value",
+                    Text = tostring(currentVal) .. suffix,
+                    Font = theme.FontMedium,
+                    TextSize = 11,
+                    TextColor3 = theme.Accent,
+                    TextXAlignment = Enum.TextXAlignment.Right,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(0, 48, 0, 18),
+                    Position = UDim2.new(1, -48, 0, 0),
+                    Parent = container,
+                })
+
+                local trackBg = Util.Create("Frame", {
+                    Name = "TrackBg",
+                    Size = UDim2.new(1, 0, 0, 5),
+                    Position = UDim2.new(0, 0, 0, 28),
+                    BackgroundColor3 = theme.Surface,
+                    BorderSizePixel = 0,
+                    Parent = container,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local percent = (currentVal - minVal) / (maxVal - minVal)
+                local trackFill = Util.Create("Frame", {
+                    Name = "Fill",
+                    Size = UDim2.new(percent, 0, 1, 0),
+                    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                    BorderSizePixel = 0,
+                    Parent = trackBg,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                Util.AddGradient(trackFill, theme.Accent, theme.AccentSoft, 0)
+
+                local thumb = Util.Create("Frame", {
+                    Name = "Thumb",
+                    Size = UDim2.new(0, 12, 0, 12),
+                    Position = UDim2.new(percent, -6, 0.5, -6),
+                    BackgroundColor3 = theme.TextPrimary,
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    Parent = trackBg,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local thumbGlow = Util.Create("Frame", {
+                    Name = "Glow",
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Size = UDim2.new(0, 20, 0, 20),
+                    Position = UDim2.new(0.5, 0, 0.5, 0),
+                    BackgroundColor3 = theme.Accent,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    ZIndex = 1,
+                    Parent = thumb,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local sliding = false
+
+                local function updateSlider(pct)
+                    pct = math.clamp(pct, 0, 1)
+                    local raw = minVal + (maxVal - minVal) * pct
+                    raw = math.floor(raw / increment + 0.5) * increment
+                    raw = math.clamp(raw, minVal, maxVal)
+                    currentVal = raw
+                    local actualPct = (currentVal - minVal) / (maxVal - minVal)
+                    trackFill.Size = UDim2.new(actualPct, 0, 1, 0)
+                    thumb.Position = UDim2.new(actualPct, -6, 0.5, -6)
+                    valueLabel.Text = tostring(currentVal) .. suffix
+                end
+
+                lib:Connect(trackBg.InputBegan:Connect(function(input)
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                        sliding = true
+                        Util.TweenBackOut(thumb, theme.FastDuration, { Size = UDim2.new(0, 14, 0, 14) })
+                        Util.TweenQuadOut(thumbGlow, theme.FastDuration, { BackgroundTransparency = 0.6 })
+                        local pct = math.clamp((input.Position.X - trackBg.AbsolutePosition.X) / trackBg.AbsoluteSize.X, 0, 1)
+                        updateSlider(pct)
+                    end
+                end))
+
+                lib:Connect(UserInputService.InputChanged:Connect(function(input)
+                    if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                        local pct = math.clamp((input.Position.X - trackBg.AbsolutePosition.X) / trackBg.AbsoluteSize.X, 0, 1)
+                        updateSlider(pct)
+                        if sliderConfig.Callback then sliderConfig.Callback(currentVal) end
+                    end
+                end))
+
+                lib:Connect(UserInputService.InputEnded:Connect(function(input)
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                        if sliding then
+                            sliding = false
+                            Util.TweenQuadOut(thumb, theme.FastDuration, { Size = UDim2.new(0, 12, 0, 12) })
+                            Util.TweenQuadOut(thumbGlow, theme.MediumDuration, { BackgroundTransparency = 1 })
+                            if sliderConfig.Callback then sliderConfig.Callback(currentVal) end
+                        end
+                    end
+                end))
+
+                table.insert(self._components, container)
+
+                local api = {}
+                function api:Set(val)
+                    currentVal = math.clamp(val, minVal, maxVal)
+                    local pct = (currentVal - minVal) / (maxVal - minVal)
+                    updateSlider(pct)
+                end
+                function api:Get() return currentVal end
+                return api
+            end
+
+            -- ==============================================================
+            -- COMPONENT: DROPDOWN
+            -- ==============================================================
+
+            function section:Dropdown(dropConfig)
+                dropConfig = dropConfig or {}
+                local order = #self._components + 1
+                local options = dropConfig.Options or {}
+                local currentOption = dropConfig.Default or (options[1] or "Select...")
+                local opened = false
+
+                local container = Util.Create("Frame", {
+                    Name = "Dropdown_" .. (dropConfig.Name or "Dropdown"),
+                    Size = UDim2.new(1, 0, 0, theme.ComponentHeight),
+                    BackgroundTransparency = 1,
+                    LayoutOrder = order,
+                    ClipsDescendants = false,
+                    Parent = cardContent,
+                })
+
+                Util.Create("TextLabel", {
+                    Name = "Label",
+                    Text = dropConfig.Name or "Dropdown",
+                    Font = theme.FontMedium,
+                    TextSize = 12,
+                    TextColor3 = theme.TextPrimary,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(0.42, 0, 1, 0),
+                    Parent = container,
+                })
+
+                local selectBtn = Util.Create("TextButton", {
+                    Name = "Select",
+                    Text = "",
+                    Size = UDim2.new(0.55, 0, 0, 28),
+                    Position = UDim2.new(0.45, 0, 0.5, -14),
+                    BackgroundColor3 = theme.Surface,
+                    BorderSizePixel = 0,
+                    AutoButtonColor = false,
+                    Parent = container,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = theme.ComponentCorner }),
+                })
+
+                Util.AddStroke(selectBtn, Color3.fromRGB(255, 255, 255), 1, 0.94)
+
+                local selectedLabel = Util.Create("TextLabel", {
+                    Name = "Selected",
+                    Text = tostring(currentOption),
+                    Font = theme.FontMedium,
+                    TextSize = 11,
+                    TextColor3 = theme.TextPrimary,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, -26, 1, 0),
+                    Position = UDim2.new(0, 8, 0, 0),
+                    Parent = selectBtn,
+                })
+
+                local arrow = Util.Create("TextLabel", {
+                    Name = "Arrow",
+                    Text = "\226\150\190",
+                    Font = theme.FontBold,
+                    TextSize = 11,
+                    TextColor3 = theme.TextSecondary,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(0, 18, 1, 0),
+                    Position = UDim2.new(1, -22, 0, 0),
+                    Parent = selectBtn,
+                })
+
+                -- Drop list (on ScreenGui for overlay)
+                local dropFrame = Util.Create("Frame", {
+                    Name = "DropList",
+                    Size = UDim2.new(0, 0, 0, 0),
+                    BackgroundColor3 = theme.BackgroundCard,
+                    BorderSizePixel = 0,
+                    Visible = false,
+                    ZIndex = 50,
+                    ClipsDescendants = true,
+                    Parent = lib.ScreenGui,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = theme.ComponentCorner }),
+                    Util.Create("UIListLayout", {
+                        SortOrder = Enum.SortOrder.LayoutOrder,
+                        Padding = UDim.new(0, 1),
+                    }),
+                    Util.Create("UIPadding", {
+                        PaddingTop = UDim.new(0, 3),
+                        PaddingBottom = UDim.new(0, 3),
+                        PaddingLeft = UDim.new(0, 3),
+                        PaddingRight = UDim.new(0, 3),
+                    }),
+                })
+
+                Util.AddStroke(dropFrame, Color3.fromRGB(255, 255, 255), 1, 0.92)
+                Util.AddShadow(dropFrame, 5, 16, 0.45)
+
+                local function closeDrop()
+                    if not opened then return end
+                    opened = false
+                    Util.TweenQuartOut(dropFrame, theme.FastDuration, {
+                        Size = UDim2.new(0, selectBtn.AbsoluteSize.X, 0, 0),
+                    }).Completed:Connect(function()
+                        dropFrame.Visible = false
+                    end)
+                    Util.TweenQuadOut(arrow, theme.FastDuration, { Rotation = 0 })
+                end
+
+                -- Register close function for drag-close behavior
+                table.insert(lib._closeDropdowns, closeDrop)
+
+                local function buildOptions()
+                    for _, child in ipairs(dropFrame:GetChildren()) do
+                        if child:IsA("TextButton") then child:Destroy() end
+                    end
+                    for i, opt in ipairs(options) do
+                        local optBtn = Util.Create("TextButton", {
+                            Name = "Opt_" .. tostring(opt),
+                            Text = tostring(opt),
+                            Font = theme.FontMedium,
+                            TextSize = 11,
+                            TextColor3 = (opt == currentOption) and theme.Accent or theme.TextPrimary,
+                            TextXAlignment = Enum.TextXAlignment.Left,
+                            Size = UDim2.new(1, 0, 0, 26),
+                            BackgroundColor3 = theme.SurfaceHover,
+                            BackgroundTransparency = 1,
+                            BorderSizePixel = 0,
+                            AutoButtonColor = false,
+                            LayoutOrder = i,
+                            ZIndex = 51,
+                            Parent = dropFrame,
+                        }, {
+                            Util.Create("UICorner", { CornerRadius = theme.SmallCorner }),
+                            Util.Create("UIPadding", { PaddingLeft = UDim.new(0, 8) }),
+                        })
+
+                        optBtn.TextTransparency = 1
+                        task.delay(0.02 * i, function()
+                            Util.TweenQuadOut(optBtn, theme.FastDuration, { TextTransparency = 0 })
+                        end)
+
+                        lib:Connect(optBtn.MouseEnter:Connect(function()
+                            Util.TweenQuartOut(optBtn, theme.FastDuration, { BackgroundTransparency = 0.6 })
+                        end))
+                        lib:Connect(optBtn.MouseLeave:Connect(function()
+                            Util.TweenQuadOut(optBtn, theme.FastDuration, { BackgroundTransparency = 1 })
+                        end))
+                        lib:Connect(optBtn.MouseButton1Down:Connect(function()
+                            Util.TweenQuartOut(optBtn, 0.05, { BackgroundTransparency = 0.4 })
+                        end))
+                        lib:Connect(optBtn.MouseButton1Click:Connect(function()
+                            currentOption = opt
+                            selectedLabel.Text = tostring(opt)
+                            closeDrop()
+                            if dropConfig.Callback then dropConfig.Callback(opt) end
+                        end))
+                    end
+                end
+
+                buildOptions()
+
+                local function toggleDrop()
+                    opened = not opened
+                    if opened then
+                        local absPos = selectBtn.AbsolutePosition
+                        local absSize = selectBtn.AbsoluteSize
+                        local targetHeight = #options * 27 + 6
+                        dropFrame.Position = UDim2.new(0, absPos.X, 0, absPos.Y + absSize.Y + 3)
+                        dropFrame.Size = UDim2.new(0, absSize.X, 0, 0)
+                        dropFrame.Visible = true
+                        Util.TweenQuartOut(dropFrame, theme.MediumDuration, {
+                            Size = UDim2.new(0, absSize.X, 0, targetHeight),
+                        })
+                        Util.TweenQuadOut(arrow, theme.FastDuration, { Rotation = 180 })
+                        buildOptions()
+                    else
+                        closeDrop()
+                    end
+                end
+
+                lib:Connect(selectBtn.MouseButton1Click:Connect(toggleDrop))
+
+                -- Press/release on select btn
+                lib:Connect(selectBtn.MouseButton1Down:Connect(function()
+                    Util.TweenQuartOut(selectBtn, 0.06, { Size = UDim2.new(0.55, -2, 0, 26) })
+                end))
+                lib:Connect(selectBtn.MouseButton1Up:Connect(function()
+                    Util.TweenBackOut(selectBtn, theme.FastDuration, { Size = UDim2.new(0.55, 0, 0, 28) })
+                end))
+
+                -- Hover
+                lib:Connect(selectBtn.MouseEnter:Connect(function()
+                    Util.TweenQuartOut(selectBtn, theme.FastDuration, {
+                        BackgroundColor3 = theme.SurfaceHover,
+                        Position = UDim2.new(0.45, 0, 0.5, -15),
+                    })
+                end))
+                lib:Connect(selectBtn.MouseLeave:Connect(function()
+                    Util.TweenQuadOut(selectBtn, theme.FastDuration, {
+                        BackgroundColor3 = theme.Surface,
+                        Position = UDim2.new(0.45, 0, 0.5, -14),
+                    })
+                end))
+
+                -- Close on outside click
+                lib:Connect(UserInputService.InputBegan:Connect(function(input)
+                    if opened and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+                        local pos = input.Position
+                        local dPos = dropFrame.AbsolutePosition
+                        local dSize = dropFrame.AbsoluteSize
+                        local sPos = selectBtn.AbsolutePosition
+                        local sSize = selectBtn.AbsoluteSize
+                        local inDrop = pos.X >= dPos.X and pos.X <= dPos.X + dSize.X and pos.Y >= dPos.Y and pos.Y <= dPos.Y + dSize.Y
+                        local inBtn = pos.X >= sPos.X and pos.X <= sPos.X + sSize.X and pos.Y >= sPos.Y and pos.Y <= sPos.Y + sSize.Y
+                        if not inDrop and not inBtn then closeDrop() end
+                    end
+                end))
+
+                table.insert(self._components, container)
+
+                local api = {}
+                function api:Set(val)
+                    currentOption = val
+                    selectedLabel.Text = tostring(val)
+                end
+                function api:Get() return currentOption end
+                function api:SetOptions(newOpts)
+                    options = newOpts
+                    buildOptions()
+                end
+                return api
+            end
+
+            -- ==============================================================
+            -- COMPONENT: TEXT INPUT
+            -- ==============================================================
+
+            function section:TextInput(inputConfig)
+                inputConfig = inputConfig or {}
+                local order = #self._components + 1
+
+                local container = Util.Create("Frame", {
+                    Name = "Input_" .. (inputConfig.Name or "Input"),
+                    Size = UDim2.new(1, 0, 0, theme.ComponentHeight),
+                    BackgroundTransparency = 1,
+                    LayoutOrder = order,
+                    Parent = cardContent,
+                })
+
+                Util.Create("TextLabel", {
+                    Name = "Label",
+                    Text = inputConfig.Name or "Input",
+                    Font = theme.FontMedium,
+                    TextSize = 12,
+                    TextColor3 = theme.TextPrimary,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(0.38, 0, 1, 0),
+                    Parent = container,
+                })
+
+                local inputBox = Util.Create("TextBox", {
+                    Name = "Box",
+                    Text = inputConfig.Default or "",
+                    PlaceholderText = inputConfig.Placeholder or "Type...",
+                    PlaceholderColor3 = theme.TextDisabled,
+                    Font = theme.FontRegular,
+                    TextSize = 12,
+                    TextColor3 = theme.TextPrimary,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    Size = UDim2.new(0.58, 0, 0, 28),
+                    Position = UDim2.new(0.42, 0, 0.5, -14),
+                    BackgroundColor3 = theme.Surface,
+                    BorderSizePixel = 0,
+                    ClearTextOnFocus = inputConfig.ClearOnFocus or false,
+                    Parent = container,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = theme.ComponentCorner }),
+                    Util.Create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
+                })
+
+                local inputStroke = Util.AddStroke(inputBox, Color3.fromRGB(255, 255, 255), 1, 0.94)
+
+                lib:Connect(inputBox.Focused:Connect(function()
+                    Util.TweenQuadOut(inputStroke, theme.FastDuration, { Color = theme.Accent, Transparency = 0.4 })
+                    Util.TweenQuadOut(inputBox, theme.FastDuration, { BackgroundColor3 = theme.SurfaceHover })
+                end))
+                lib:Connect(inputBox.FocusLost:Connect(function(enterPressed)
+                    Util.TweenQuadOut(inputStroke, theme.FastDuration, { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.94 })
+                    Util.TweenQuadOut(inputBox, theme.FastDuration, { BackgroundColor3 = theme.Surface })
+                    if inputConfig.Callback then inputConfig.Callback(inputBox.Text, enterPressed) end
+                end))
+
+                lib:Connect(inputBox.MouseEnter:Connect(function()
+                    Util.TweenQuartOut(inputBox, theme.FastDuration, {
+                        BackgroundColor3 = theme.SurfaceHover,
+                        Position = UDim2.new(0.42, 0, 0.5, -15),
+                    })
+                end))
+                lib:Connect(inputBox.MouseLeave:Connect(function()
+                    Util.TweenQuadOut(inputBox, theme.FastDuration, {
+                        BackgroundColor3 = theme.Surface,
+                        Position = UDim2.new(0.42, 0, 0.5, -14),
+                    })
+                end))
+
+                table.insert(self._components, container)
+
+                local api = {}
+                function api:Set(text) inputBox.Text = text end
+                function api:Get() return inputBox.Text end
+                return api
+            end
+
+            -- ==============================================================
+            -- COMPONENT: KEYBIND
+            -- ==============================================================
+
+            function section:Keybind(kbConfig)
+                kbConfig = kbConfig or {}
+                local order = #self._components + 1
+                local currentKey = kbConfig.Default or Enum.KeyCode.Unknown
+                local listening = false
+
+                local container = Util.Create("Frame", {
+                    Name = "Keybind_" .. (kbConfig.Name or "Keybind"),
+                    Size = UDim2.new(1, 0, 0, theme.ComponentHeight),
+                    BackgroundTransparency = 1,
+                    LayoutOrder = order,
+                    Parent = cardContent,
+                })
+
+                Util.Create("TextLabel", {
+                    Name = "Label",
+                    Text = kbConfig.Name or "Keybind",
+                    Font = theme.FontMedium,
+                    TextSize = 12,
+                    TextColor3 = theme.TextPrimary,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, -80, 1, 0),
+                    Parent = container,
+                })
+
+                local keyName = currentKey == Enum.KeyCode.Unknown and "None" or currentKey.Name
+                local kbBtn = Util.Create("TextButton", {
+                    Name = "KeyBtn",
+                    Text = keyName,
+                    Font = theme.FontMedium,
+                    TextSize = 11,
+                    TextColor3 = theme.TextPrimary,
+                    Size = UDim2.new(0, 68, 0, 26),
+                    Position = UDim2.new(1, -68, 0.5, -13),
+                    BackgroundColor3 = theme.Surface,
+                    BorderSizePixel = 0,
+                    AutoButtonColor = false,
+                    Parent = container,
+                }, {
+                    Util.Create("UICorner", { CornerRadius = theme.ComponentCorner }),
+                })
+
+                local kbStroke = Util.AddStroke(kbBtn, Color3.fromRGB(255, 255, 255), 1, 0.94)
+
+                lib:Connect(kbBtn.MouseButton1Click:Connect(function()
+                    if listening then return end
+                    listening = true
+                    kbBtn.Text = "..."
+                    Util.TweenQuadOut(kbBtn, theme.FastDuration, { BackgroundColor3 = theme.Accent })
+                    Util.TweenQuadOut(kbBtn, theme.FastDuration, { TextColor3 = theme.BackgroundDeep })
+                    Util.TweenQuadOut(kbStroke, theme.FastDuration, { Color = theme.Accent, Transparency = 0.4 })
+
+                    local pulsing = true
+                    task.spawn(function()
+                        while pulsing do
+                            Util.TweenQuadOut(kbBtn, 0.5, { BackgroundColor3 = theme.AccentHover })
+                            task.wait(0.5)
+                            if not pulsing then break end
+                            Util.TweenQuadOut(kbBtn, 0.5, { BackgroundColor3 = theme.Accent })
+                            task.wait(0.5)
+                        end
+                    end)
+
+                    local conn
+                    conn = UserInputService.InputBegan:Connect(function(input)
+                        if input.UserInputType == Enum.UserInputType.Keyboard then
+                            conn:Disconnect()
+                            pulsing = false
+                            listening = false
+                            if input.KeyCode == Enum.KeyCode.Escape then
+                                currentKey = Enum.KeyCode.Unknown
+                                kbBtn.Text = "None"
+                            else
+                                currentKey = input.KeyCode
+                                kbBtn.Text = input.KeyCode.Name
+                            end
+                            Util.TweenBackOut(kbBtn, theme.MediumDuration, { BackgroundColor3 = theme.Surface })
+                            Util.TweenQuadOut(kbBtn, theme.FastDuration, { TextColor3 = theme.TextPrimary })
+                            Util.TweenQuadOut(kbStroke, theme.FastDuration, { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.94 })
+                            if kbConfig.Callback then kbConfig.Callback(currentKey) end
+                        end
+                    end)
+                    lib:Connect(conn)
+                end))
+
+                -- Fire on key press
+                lib:Connect(UserInputService.InputBegan:Connect(function(input, gpe)
+                    if gpe then return end
+                    if not listening and input.KeyCode == currentKey and currentKey ~= Enum.KeyCode.Unknown then
+                        if kbConfig.OnPress then kbConfig.OnPress() end
+                    end
+                end))
+
+                -- Press/release
+                lib:Connect(kbBtn.MouseButton1Down:Connect(function()
+                    if not listening then
+                        Util.TweenQuartOut(kbBtn, 0.06, {
+                            Size = UDim2.new(0, 64, 0, 24),
+                            Position = UDim2.new(1, -66, 0.5, -12),
+                        })
+                    end
+                end))
+                lib:Connect(kbBtn.MouseButton1Up:Connect(function()
+                    if not listening then
+                        Util.TweenBackOut(kbBtn, theme.FastDuration + 0.05, {
+                            Size = UDim2.new(0, 68, 0, 26),
+                            Position = UDim2.new(1, -68, 0.5, -13),
+                        })
+                    end
+                end))
+
+                -- Hover
+                lib:Connect(kbBtn.MouseEnter:Connect(function()
+                    if not listening then
+                        Util.TweenQuartOut(kbBtn, theme.FastDuration, {
+                            BackgroundColor3 = theme.SurfaceHover,
+                            Position = UDim2.new(1, -68, 0.5, -14.5),
+                        })
+                    end
+                end))
+                lib:Connect(kbBtn.MouseLeave:Connect(function()
+                    if not listening then
+                        Util.TweenQuadOut(kbBtn, theme.FastDuration, {
+                            BackgroundColor3 = theme.Surface,
+                            Position = UDim2.new(1, -68, 0.5, -13),
+                        })
+                    end
+                end))
+
+                table.insert(self._components, container)
+
+                local api = {}
+                function api:Set(key)
+                    currentKey = key
+                    kbBtn.Text = key == Enum.KeyCode.Unknown and "None" or key.Name
+                end
+                function api:Get() return currentKey end
+                return api
+            end
+
+            return section
+        end
+
+        return tab
+    end
+
+    -- ============================================================
+    -- TOGGLE VISIBILITY
+    -- ============================================================
+
+    if config.ToggleKey then
+        self:Connect(UserInputService.InputBegan:Connect(function(input, gpe)
+            if gpe then return end
+            if input.KeyCode == config.ToggleKey then
+                -- Close all dropdowns on hide
+                for _, fn in ipairs(self._closeDropdowns) do pcall(fn) end
+                if main.Visible then
+                    Util.TweenQuartOut(main, theme.MediumDuration, {
+                        BackgroundTransparency = 1,
+                        Size = UDim2.new(0, size.X.Offset * 0.94, 0, size.Y.Offset * 0.94),
+                    }).Completed:Connect(function()
+                        main.Visible = false
+                    end)
+                else
+                    main.Visible = true
+                    main.BackgroundTransparency = 0.4
+                    main.Size = UDim2.new(0, size.X.Offset * 0.94, 0, size.Y.Offset * 0.94)
+                    Util.TweenBackOut(main, theme.SlowDuration, {
+                        BackgroundTransparency = 0,
+                        Size = size,
+                    })
+                end
+            end
+        end))
+    end
+
+    function window:Destroy()
+        main:Destroy()
+        shadowHost:Destroy()
+    end
+
+    return window
+end
+
+return Library
